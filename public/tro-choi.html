@@ -68,7 +68,7 @@ html{scroll-behavior:smooth}body{background:var(--bg);padding:20px 24px 36px;fon
 <script>
 const C=RWC,$=id=>document.getElementById(id),E=C.esc,M=$('main');
 let CT=null,cleanup=()=>{},tab='vocab',lv={vocab:'HSK1',gram:'HSK1'},msg='';
-const GI={pairs:'shell-card',flip:'card-back',mil:'pearl',bub:'bubble',fall:'star-fish',onet:'treasure',gold:'anchor-hook',flap:'coral-gate',snake:'dice',car:'dice',type:'bubble',tf:'star-fish',whack:'rock',listen:'bubble',hang:'pearl',seq:'treasure'};
+const GI={pairs:'shell-card',flip:'card-back',mil:'pearl',bub:'bubble',fall:'star-fish',onet:'treasure',gold:'anchor-hook',flap:'coral-gate',snake:'dice',car:'dice',type:'bubble',tf:'star-fish',whack:'rock',listen:'bubble',hang:'pearl',seq:'treasure',loto:'shell-card',ana:'pearl',rev:'bubble',tone:'star-fish',climb:'treasure'};
 const gic=(k,w)=>RWL.IC(GI[k],w);
 const GAMES=[
  {k:'pairs',ic:'🧩',n:'Nối cặp',d:'Chạm chữ Hán rồi chạm nghĩa tương ứng. Nối hết 3 màn nhanh nhất!',need:'v'},
@@ -86,12 +86,17 @@ const GAMES=[
  {k:'listen',ic:'🎧',n:'Nghe và chọn',d:'Nghe phát âm, chọn nghĩa đúng. Luyện nghe 10 từ liên tiếp. Cần bật loa.',need:'v'},
  {k:'hang',ic:'🔤',n:'Đoán pinyin (kiểu treo cổ)',d:'Đoán từng chữ cái của pinyin. Sai 6 lần là thua từ đó. Mỗi từ đoán đúng được thêm điểm.',need:'v'},
  {k:'seq',ic:'🧠',n:'Trí nhớ chuỗi',d:'Nhìn dãy chữ Hán sáng lên rồi bấm lại đúng thứ tự. Dãy dài dần lên.',need:'v'},
- {k:'snake',ic:'🎲',n:'Thang và rắn',d:'Trả lời đúng để lắc xúc xắc. Có thang, lươn, sao biển, đá ngầm, xoáy nước và ngọc trai. Đua với cá mập tới ô 30!',need:'q'}];
+ {k:'snake',ic:'🎲',n:'Thang và rắn',d:'Trả lời đúng để lắc xúc xắc. Có thang, lươn, sao biển, đá ngầm, xoáy nước và ngọc trai. Đua với cá mập tới ô 30!',need:'q'},
+ {k:'loto',ic:'🎰',n:'Lô tô chữ Hán',d:'Bảng chữ Hán 4×4. Đọc nghĩa, tìm đúng ô để dò. Dò đủ hàng hoặc cột được thưởng thêm.',need:'v'},
+ {k:'ana',ic:'🔠',n:'Xếp chữ pinyin',d:'Các chữ cái pinyin bị xáo trộn. Chạm để ghép lại đúng thứ tự (không cần dấu). Có 120 giây.',need:'v'},
+ {k:'rev',ic:'🔍',n:'Mở dần pinyin',d:'Pinyin hiện dần từng chữ cái. Đoán chữ Hán đúng càng sớm, điểm càng cao.',need:'v'},
+ {k:'tone',ic:'🎼',n:'Chọn thanh điệu',d:'60 giây chọn đúng pinyin có thanh điệu cho chữ Hán. Luyện thanh 1-2-3-4 rất hiệu quả.',need:'v'},
+ {k:'climb',ic:'⛰️',n:'Leo núi 20 bậc',d:'Trả lời đúng để lên bậc, đúng liên tiếp lên 2 bậc, sai tụt 1 bậc. Lên đỉnh trước khi hết 100 giây!',need:'q'}];
 const best=k=>+(C.ls.get('rw_best_'+k)||0);
 async function load(){CT=await C.Ctx.load()}
 function sum(s){const n=o=>Object.values(o||{}).reduce((a,l)=>a+l.length,0);return n(s.vocab)+' bài từ vựng · '+n(s.gram)+' bài ngữ pháp'}
-const TAG={pairs:'Từ vựng',flip:'Ghi nhớ',mil:'Thử thách',bub:'Phản xạ',fall:'Phản xạ',onet:'Tư duy',gold:'Phản xạ',flap:'Phản xạ',car:'Phản xạ',type:'Gõ phím',tf:'Nhanh tay',whack:'Phản xạ',listen:'Nghe',hang:'Pinyin',seq:'Trí nhớ',snake:'Thử thách'};
-const SHORT={pairs:'Ghép chữ Hán với nghĩa tương ứng.',flip:'Lật thẻ, tìm cặp và rèn trí nhớ.',mil:'15 câu hỏi, 2 quyền trợ giúp.',bub:'Chọn đúng chữ Hán trong 60 giây.',fall:'Chọn nghĩa đúng trước khi chữ chạm đáy.',onet:'Nối hai thẻ cùng cặp, tối đa 2 góc rẽ.',gold:'Móc đúng viên vàng có nghĩa ở trên.',flap:'Bay qua cổng có đáp án đúng.',car:'Chạy vào làn có đáp án đúng.',type:'Gõ pinyin của chữ Hán trong 60 giây.',tf:'Chữ Hán và nghĩa có khớp nhau không?',whack:'Đập đúng con chuột chũi mang nghĩa.',listen:'Nghe phát âm rồi chọn nghĩa đúng.',hang:'Đoán từng chữ cái của pinyin.',seq:'Nhìn dãy chữ sáng lên rồi bấm lại đúng thứ tự.',snake:'Trả lời đúng để lắc xúc xắc, đua tới ô 30.'};
+const TAG={pairs:'Từ vựng',flip:'Ghi nhớ',mil:'Thử thách',bub:'Phản xạ',fall:'Phản xạ',onet:'Tư duy',gold:'Phản xạ',flap:'Phản xạ',car:'Phản xạ',type:'Gõ phím',tf:'Nhanh tay',whack:'Phản xạ',listen:'Nghe',hang:'Pinyin',seq:'Trí nhớ',snake:'Thử thách',loto:'Từ vựng',ana:'Pinyin',rev:'Pinyin',tone:'Thanh điệu',climb:'Thử thách'};
+const SHORT={pairs:'Ghép chữ Hán với nghĩa tương ứng.',flip:'Lật thẻ, tìm cặp và rèn trí nhớ.',mil:'15 câu hỏi, 2 quyền trợ giúp.',bub:'Chọn đúng chữ Hán trong 60 giây.',fall:'Chọn nghĩa đúng trước khi chữ chạm đáy.',onet:'Nối hai thẻ cùng cặp, tối đa 2 góc rẽ.',gold:'Móc đúng viên vàng có nghĩa ở trên.',flap:'Bay qua cổng có đáp án đúng.',car:'Chạy vào làn có đáp án đúng.',type:'Gõ pinyin của chữ Hán trong 60 giây.',tf:'Chữ Hán và nghĩa có khớp nhau không?',whack:'Đập đúng con chuột chũi mang nghĩa.',listen:'Nghe phát âm rồi chọn nghĩa đúng.',hang:'Đoán từng chữ cái của pinyin.',seq:'Nhìn dãy chữ sáng lên rồi bấm lại đúng thứ tự.',snake:'Trả lời đúng để lắc xúc xắc, đua tới ô 30.',loto:'Dò ô chữ Hán theo nghĩa, đủ hàng được thưởng.',ana:'Ghép lại các chữ cái pinyin bị xáo trộn.',rev:'Pinyin hiện dần, đoán chữ Hán càng sớm càng cao điểm.',tone:'Chọn pinyin có thanh điệu đúng.',climb:'Đúng thì lên bậc, sai tụt bậc, lên đỉnh núi.'};
 const TINT=['mint','butter','sky','peach','lilac','rose'];
 const AR='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const LIST='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>';
@@ -132,7 +137,7 @@ function picker(){const s0=C.Ctx.sel,s=JSON.parse(JSON.stringify({vocab:s0.vocab
 function start(k){cleanup();cleanup=()=>{};const g=GAMES.find(x=>x.k===k);
  if(g.need==='v'&&CT.vocab.length<8){msg='Trò này cần ít nhất 8 từ vựng. Hãy chọn thêm bài từ vựng.';return home()}
  if(g.need==='q'&&!C.makeQ(CT)){msg='Chưa đủ nội dung (cần ít nhất 4 từ vựng hoặc có câu ngữ pháp).';return home()}
- msg='';const G={pairs,flip,mil,bub,fall,snake,onet,gold,flap,car,type,tf,whack,listen,hang,seq}[k];
+ msg='';const G={pairs,flip,mil,bub,fall,snake,onet,gold,flap,car,type,tf,whack,listen,hang,seq,loto,ana,rev,tone,climb}[k];
  M.innerHTML=`<div class="card"><div class="row"><b style="font:800 20px var(--f-d)">${gic(g.k,30)} ${g.n}</b><span style="flex:1"></span><button class="btn sm" id="bk">← Chọn trò khác</button></div><div id="g" style="margin-top:10px"></div></div>`;$('bk').onclick=()=>home();
  G($('g'),score=>finish(k,g,score,()=>start(k)))}
 function finish(k,g,score,again){cleanup();cleanup=()=>{};score=Math.max(0,Math.round(score));const nb=score>best(k);if(nb)C.ls.set('rw_best_'+k,String(score));
@@ -285,6 +290,60 @@ function seq(R,end){let len=2,sc=0,items=[],pos=0,lock=true,hearts=3,dead=false;
   for(const it of items){if(dead)return;$('sq').textContent=it.zh;await new Promise(r=>setTimeout(r,800));if(dead)return;$('sq').textContent='';await new Promise(r=>setTimeout(r,250))}
   if(dead)return;$('ms').textContent='Bấm lại đúng thứ tự!';lock=false;R.querySelectorAll('.ans button').forEach(b=>{b.disabled=false;b.onclick=()=>{if(lock)return;const w=P[+b.dataset.k];if(w.zh===items[pos].zh){C.beep(true);pos++;$('sq').textContent=items.slice(0,pos).map(x=>x.zh).join(' ');if(pos>=items.length){sc+=len*10;len=Math.min(9,len+1);lock=true;setTimeout(round,700)}}else{C.beep(false);hearts--;lock=true;$('ms').textContent='Sai rồi! Đáp án đúng: '+items.map(x=>x.zh).join(' ');if(hearts<=0)return setTimeout(()=>end(sc*10),1500);setTimeout(round,1700)}}})};
  cleanup=()=>{dead=true};round()}
+/* 17. Lô tô chữ Hán */
+function loto(R,end){const N=CT.vocab.length>=16?16:9,cols=N===16?4:3,W=wordsN(N);if(W.length<N)return end(0);
+ const cells=S(W).map(w=>({w,on:false}));let order=S(W.slice()),idx=0,miss=0,t0=Date.now(),busy=0,lines=0;
+ const lineCnt=()=>{let c=0;for(let r=0;r<cols;r++){if(cells.slice(r*cols,r*cols+cols).every(x=>x.on))c++}for(let k=0;k<cols;k++){if(cells.filter((_,i)=>i%cols===k).every(x=>x.on))c++}return c};
+ const draw=()=>{const cur=order[idx];R.innerHTML=`<div class="stat"><span class="pill">Đã dò ${idx}/${N}</span><span class="pill">Hàng/cột đủ: <b>${lines}</b></span><span class="muted">Sai: <b>${miss}</b></span></div>
+ <div style="text-align:center;margin:8px 0 12px"><div class="muted">Tìm ô chữ Hán có nghĩa:</div><div style="font:800 26px var(--f-d)">${E(cur.vn)}</div><div class="muted">${E(cur.py||'')}</div></div>
+ <div class="tiles" style="grid-template-columns:repeat(${cols},1fr)">${cells.map((c,j)=>`<button class="tl zh ${c.on?'gone':''}" data-j="${j}" ${c.on?'disabled':''} style="${c.on?'opacity:.45;background:#d9ecd6':''}">${E(c.w.zh)}${c.on?' ✔':''}</button>`).join('')}</div>`;
+  R.querySelectorAll('.tl').forEach(b=>b.onclick=()=>{if(busy)return;const c=cells[+b.dataset.j];if(c.on)return;if(window.rwSay)rwSay(c.w.zh);
+   if(c.w.zh===cur.zh){C.beep(true);c.on=true;idx++;lines=lineCnt();if(idx>=N){busy=1;cells.forEach(x=>x.on=true);R.querySelectorAll('.tl').forEach(x=>{x.disabled=true;x.style.opacity='.45'});const t=(Date.now()-t0)/1000;return setTimeout(()=>end(Math.max(100,N*60+lines*150-miss*40+Math.max(0,200-t*2))),600)}draw()}
+   else{C.beep(false);miss++;b.classList.add('bad');setTimeout(()=>{b.classList.remove('bad')},300);R.querySelector('.stat .muted b').textContent=miss}})};
+ draw()}
+/* 18. Xếp chữ pinyin */
+function ana(R,end){const nt=s=>(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').toLowerCase().replace(/[^a-z]/g,'');
+ const V=S(CT.vocab.filter(x=>nt(x.py).length>=3&&nt(x.py).length<=9));if(V.length<4)return end(0);let n=0,sc=0,T=120,i1,w,tgt,pool,built;const TOT=Math.min(10,V.length);
+ const nx=()=>{if(n>=TOT){cleanup();cleanup=()=>{};return end(sc*10)}w=V[n];tgt=nt(w.py);let p=[...tgt].map((c,i)=>({c,i,u:false}));do{p=S(p)}while(p.map(x=>x.c).join('')===tgt&&tgt.length>1&&new Set(tgt).size>1);pool=p;built=[];draw()};
+ const draw=()=>{R.innerHTML=`<div class="stat"><span class="pill"><b id="tm">${T}</b>s</span><span class="pill">Từ ${n+1}/${TOT}</span><span class="pill">Điểm <b>${sc}</b></span></div>
+ <div style="text-align:center;margin:8px 0"><div class="big">${E(w.zh)}</div><div style="font:800 22px var(--f-d)">${E(w.vn)}</div></div>
+ <div id="bl" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;min-height:54px;margin:10px 0">${built.map((b,k)=>`<button class="tl" data-b="${k}" style="min-height:48px;width:48px;font-size:22px">${E(b.c)}</button>`).join('')||'<span class="muted">Chạm các chữ cái bên dưới để ghép pinyin (không cần dấu)</span>'}</div>
+ <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0">${pool.map((b,k)=>`<button class="tl" data-p="${k}" ${b.u?'disabled':''} style="min-height:48px;width:48px;font-size:22px;${b.u?'opacity:.25':''}">${E(b.c)}</button>`).join('')}</div>
+ <div style="text-align:center"><button class="btn sm" id="sk">Bỏ qua (−5)</button></div>`;
+  R.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const k=+b.dataset.p;if(pool[k].u)return;pool[k].u=true;built.push({c:pool[k].c,k});C.beep(true);if(built.length===tgt.length){if(built.map(x=>x.c).join('')===tgt){sc+=10+tgt.length;if(window.rwSay)rwSay(w.zh);n++;R.querySelector('#bl').style.outline='3px solid #4caf50';setTimeout(nx,650);return}C.beep(false);R.querySelector('#bl').style.outline='3px solid #e57373';setTimeout(()=>{pool.forEach(x=>x.u=false);built=[];sc=Math.max(0,sc-2);draw()},550);return}draw()});
+  R.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const x=built.splice(+b.dataset.b,1)[0];pool[x.k].u=false;draw()});
+  $('sk').onclick=()=>{sc=Math.max(0,sc-5);R.querySelector('#bl').textContent='Đáp án: '+w.py;setTimeout(()=>{n++;nx()},900)}};
+ nx();i1=setInterval(()=>{T--;const e=$('tm');if(e)e.textContent=T;if(T<=0){cleanup();cleanup=()=>{};end(sc*10)}},1000);cleanup=()=>clearInterval(i1)}
+/* 19. Mở dần pinyin */
+function rev(R,end){const nt=s=>(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').toLowerCase().replace(/[^a-z]/g,'');
+ const V=S(CT.vocab.filter(x=>nt(x.py).length>=2));if(V.length<4)return end(0);const TOT=Math.min(10,V.length);let n=0,sc=0,shown=0,i1,w,tgt,opts,lock=0,dead=false;
+ const nx=()=>{if(n>=TOT)return end(sc);w=V[n];tgt=nt(w.py);shown=0;lock=0;const o=S(CT.vocab.filter(x=>x.zh!==w.zh&&x.vn!==w.vn)).slice(0,3);opts=S([w,...o]);draw();clearInterval(i1);i1=setInterval(()=>{if(shown<tgt.length){shown++;upd()}},1100)};
+ const upd=()=>{const e=$('pyr');if(e)e.textContent=[...tgt].map((c,i)=>i<shown?c:'＿').join(' ')};
+ const draw=()=>{R.innerHTML=`<div class="stat"><span class="pill">Câu ${n+1}/${TOT}</span><span class="pill">Điểm <b>${sc}</b></span></div><div style="text-align:center;margin:10px 0"><div class="muted">Nghĩa:</div><div style="font:800 26px var(--f-d)">${E(w.vn)}</div><div id="pyr" style="font:800 28px monospace;letter-spacing:3px;margin:10px 0"></div><div class="muted">Chọn nhanh chữ Hán đúng — mở càng ít chữ cái, điểm càng cao</div></div><div class="ans">${opts.map((o,k)=>`<button data-k="${k}"><span style="font:700 26px 'Noto Serif SC',serif">${E(o.zh)}</span></button>`).join('')}</div>`;upd();
+  R.querySelectorAll('.ans button').forEach(b=>b.onclick=()=>{if(lock)return;lock=1;clearInterval(i1);const o=opts[+b.dataset.k];if(window.rwSay)rwSay(w.zh);
+   R.querySelectorAll('.ans button').forEach((x,i)=>{if(opts[i].zh===w.zh)x.classList.add('right');else if(i===+b.dataset.k)x.classList.add('wrong')});
+   if(o.zh===w.zh){C.beep(true);sc+=10+Math.max(0,tgt.length-shown)*4}else{C.beep(false);sc=Math.max(0,sc-5)}n++;setTimeout(nx,1000)})};
+ nx();cleanup=()=>{dead=true;clearInterval(i1)};}
+/* 20. Chọn thanh điệu */
+function tone(R,end){const TB={a:'āáǎà',e:'ēéěè',i:'īíǐì',o:'ōóǒò',u:'ūúǔù','ü':'ǖǘǚǜ'};const rev={};for(const k in TB)[...TB[k]].forEach((c,t)=>rev[c]={b:k,t});
+ const vars=py=>{const pos=[...py].map((c,i)=>rev[c]?i:-1).filter(i=>i>=0);if(!pos.length||py.length>14)return null;const set=new Set([py]);let g=0;while(set.size<4&&g++<60){const a=[...py];const i=pos[rnd(pos.length)],r=rev[a[i]];const t=rnd(4);if(t===r.t)continue;a[i]=TB[r.b][t];set.add(a.join(''))}return set.size>=3?S([...set]):null};
+ const V=CT.vocab.filter(x=>x.py&&vars(x.py));if(V.length<4)return end(0);let sc=0,T=60,streak=0,w,o,busy=0,i1;
+ R.innerHTML=`<div class="stat"><span class="pill"><b id="tm">60</b>s</span><span class="pill">Điểm <b id="sc">0</b></span><span class="pill">Chuỗi <b id="st2">0</b></span></div><div style="text-align:center;margin:12px 0"><div class="big" id="zh"></div><div style="font:800 22px var(--f-d)" id="vn"></div><div class="muted">Chọn pinyin có thanh điệu đúng</div></div><div class="ans" id="an"></div>`;
+ const nx=()=>{w=V[rnd(V.length)];o=vars(w.py);busy=0;$('zh').textContent=w.zh;$('vn').textContent=w.vn;$('an').innerHTML=o.map((x,k)=>`<button data-k="${k}" style="font:800 22px var(--f-b)">${E(x)}</button>`).join('');
+  $('an').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(busy)return;busy=1;const ok=o[+b.dataset.k]===w.py;$('an').querySelectorAll('button').forEach((x,i)=>{if(o[i]===w.py)x.classList.add('right');else if(i===+b.dataset.k)x.classList.add('wrong')});if(window.rwSay)rwSay(w.zh);
+   if(ok){C.beep(true);streak++;sc+=10+Math.min(20,streak*2)}else{C.beep(false);streak=0;sc=Math.max(0,sc-5)}$('sc').textContent=sc;$('st2').textContent=streak;setTimeout(nx,ok?500:1100)})};
+ nx();i1=setInterval(()=>{$('tm').textContent=--T;if(T<=0){cleanup();cleanup=()=>{};end(sc*10)}},1000);cleanup=()=>clearInterval(i1)}
+/* 21. Leo núi */
+function climb(R,end){const TOP=20;let step=0,T=100,streak=0,q=null,lock=0,i1;
+ const draw=()=>{const pct=Math.round(step/TOP*100);R.innerHTML=`<div class="stat"><span class="pill"><b id="tm">${T}</b>s</span><span class="pill">Bậc ${step}/${TOP}</span><span class="pill">Chuỗi ${streak}</span></div>
+ <div style="position:relative;height:30px;background:var(--panel2);border:3px solid var(--outline);border-radius:16px;margin:6px 0 12px"><div style="position:absolute;left:0;top:0;bottom:0;width:${pct}%;background:linear-gradient(90deg,#9bd7a6,#4caf50);border-radius:12px;transition:width .3s"></div><span style="position:absolute;left:calc(${Math.min(pct,94)}% - 4px);top:-4px;font-size:24px">🐳</span><span style="position:absolute;right:6px;top:-2px;font-size:22px">⛰️🚩</span></div>
+ <div style="text-align:center;margin:10px 0"><div class="big" style="${q.zh?'':'font-family:var(--f-d);font-size:clamp(22px,6vw,38px)'}">${E(q.prompt)}</div><div class="muted">${E(q.sub||'')}</div></div>
+ <div class="ans">${q.opts.map((o,k)=>`<button data-k="${k}">${E(o)}</button>`).join('')}</div><p class="muted" style="text-align:center">Đúng: lên 1 bậc (chuỗi từ 3 câu: lên 2 bậc). Sai: tụt 1 bậc.</p>`;
+  R.querySelectorAll('.ans button').forEach(b=>b.onclick=()=>{if(lock)return;lock=1;const k=+b.dataset.k,ok=q.opts[k]===q.ans;if(window.rwSay&&q.say)rwSay(q.say);
+   R.querySelectorAll('.ans button').forEach((x,i)=>{if(q.opts[i]===q.ans)x.classList.add('right');else if(i===k)x.classList.add('wrong')});
+   if(ok){C.beep(true);streak++;step=Math.min(TOP,step+(streak>=3?2:1))}else{C.beep(false);streak=0;step=Math.max(0,step-1)}
+   setTimeout(()=>{if(step>=TOP){cleanup();cleanup=()=>{};return end(TOP*50+T*8)}lock=0;q=C.makeQ(CT);draw()},ok?600:1000)})};
+ q=C.makeQ(CT);draw();i1=setInterval(()=>{T--;const e=$('tm');if(e)e.textContent=T;if(T<=0){cleanup();cleanup=()=>{};end(step*50)}},1000);cleanup=()=>clearInterval(i1)}
 /* Màn chờ 'Bắt đầu' cho trò thời gian thực */
 function ready(R,title,desc,cb){const w=R.querySelector('.cvw');const o=document.createElement('div');o.style.cssText='position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(255,254,250,.9);border-radius:18px;padding:16px;z-index:3';o.innerHTML=`<div><h3 style="margin:0 0 8px;font:800 24px var(--f-d)">${title}</h3><p class="muted" style="margin:0 auto 14px;max-width:340px">${desc}</p><button class="btn gold" id="go1" style="font-size:18px;padding:10px 26px">▶ Bắt đầu</button></div>`;w.appendChild(o);$('go1').onclick=()=>{o.remove();cb()}}
 /* 7. Nối đường (Pikachu) */
