@@ -252,6 +252,7 @@ a.btn{text-decoration:none}
           <span class="camline" id="camLine">Camera đang tắt. Có thể chơi bằng chuột hoặc cảm ứng.</span>
         </div>
         <div class="row"><span class="lbl">Bộ từ:</span><select id="setSel" class="inp"></select><button class="btn" id="bEdit" hidden>✏️ Soạn bộ từ</button></div>
+        <div class="row"><button class="btn" id="bMine">📂 Dùng file 词语搭配 của tôi</button><span class="camline" id="mineLine">Nạp file .txt / .csv / .docx hoặc dán từ Excel, không cần đăng nhập.</span></div>
         <div class="row" style="margin-bottom:6px">
           <button class="btn go big" id="bStart">▶ Bắt đầu</button>
           <span class="camline" id="bankInfo"></span>
@@ -1082,6 +1083,7 @@ async function loadSets(){
     try{ const r = await rpc(isT ? 'admin_list_sets' : 'list_sets', isT ? { p_pass: sessionStorage.getItem('rw_pass') || '' } : {}); SETS = (r || []).concat(r && r.length ? [] : [BUILTIN]); }
     catch(e){ gsErr = e.message; }
   }
+  if (MINE) SETS.unshift(MINE);
   renderSetSel();
 }
 function renderSetSel(){
@@ -1130,7 +1132,7 @@ async function showLb(){
   $('mCl').onclick = closeM;
 }
 async function logPlay(){
-  if (!ON || !me || !curSet || !G.score) return;
+  if (!ON || !me || !curSet || !G.score || curSet.id === 'mine') return;
   try{ await rpc('submit_score', { p_game: gameKey(), p_code: me.code, p_player: me.name, p_score: G.score }); }catch(e){}
 }
 /* ----- giáo viên vào soạn bộ từ bằng mật khẩu ----- */
@@ -1176,6 +1178,7 @@ async function edDraw(){
       + '<div class="row"><label class="fld" style="flex:1;min-width:200px"><span>Tên bộ</span><input class="inp" id="edT" value="' + esc(s.title) + '" placeholder="vd: HSK3 – Bài 5"></label>'
       + '<label class="fld"><span>Cấp (tuỳ chọn)</span><input class="inp" id="edL" value="' + esc(s.lv || '') + '" placeholder="HSK3"></label>'
       + '<label class="fld"><span>Hiển thị</span><select class="inp" id="edP"><option value="1"' + (s.published ? ' selected' : '') + '>Cho học sinh chơi</option><option value="0"' + (s.published ? '' : ' selected') + '>Ẩn (chỉ giáo viên thấy)</option></select></label></div>'
+      + '<div class="row"><button class="btn" data-ed="impfile">📂 Nhập từ file (.txt .csv .docx)</button><span class="camline">Nội dung file được thêm vào ô bên dưới, bạn kiểm tra rồi bấm Lưu.</span></div>'
       + '<div class="fld"><span>Danh sách câu (mỗi dòng một câu)</span><textarea class="inp" id="edX" spellcheck="false" placeholder="提高 | 水平 | 任务 | 观众">' + esc((s.items || []).map(fmtLine).join('\n')) + '</textarea></div>'
       + '<div class="note"><b>Cách viết mỗi dòng:</b> <b>từ | đáp án đúng | nhiễu 1 | nhiễu 2</b>. Ví dụ: <b>提高 | 水平 | 任务 | 观众</b>. Hai đáp án nhiễu phải <b>không ghép tự nhiên</b> được với từ ở ô lớn. Có thể thêm cột thứ 5 là cụm hoàn chỉnh (không bắt buộc). Với câu điền khuyết, ghi câu có ____ ở cột đầu. Dán từ Excel (các cột cách nhau bằng phím Tab) cũng được. Dòng bắt đầu bằng # sẽ bị bỏ qua.</div>'
       + '<div id="edInfo"></div>'
@@ -1197,6 +1200,11 @@ $('edPanel').addEventListener('click', async e => {
   const b = e.target.closest('[data-ed]'); if (!b) return;
   const k = b.dataset.ed, id = b.dataset.id;
   if (k === 'close'){ edClose(); return; }
+  if (k === 'impfile'){
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.txt,.csv,.tsv,.docx';
+    inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try{ const t = normLoose(await fileToText(f)), x = $('edX'); x.value = (x.value.trim() ? x.value.replace(/\s+$/, '') + '\n' : '') + t; edInfo(); toast('Đã thêm nội dung từ ' + f.name, 2200); }catch(err){ alert(err.message); } };
+    inp.click(); return;
+  }
   if (k === 'list'){ ED.view = 'list'; edDraw(); return; }
     if (k === 'new'){ ED.cur = { title: '', lv: '', published: true, items: [] }; ED.view = 'edit'; edDraw(); return; }
   if (k === 'edit'){ const s = SETS.find(x => String(x.id) === String(id)); if (!s) return; ED.cur = JSON.parse(JSON.stringify(s)); ED.view = 'edit'; edDraw(); return; }
@@ -1221,7 +1229,84 @@ $('edPanel').addEventListener('click', async e => {
   }
 });
 
+
+/* ---------- 15c. DÙNG FILE 词语搭配 CỦA BẠN (chạy trên trình duyệt, không cần đăng nhập) ---------- */
+let MINE = null;
+try{ const j = JSON.parse(lsGet('chemMine') || 'null'); if (j && j.items && j.items.length) MINE = { id:'mine', title:'⭐ Bộ của tôi', lv:'', published:true, items:j.items, raw:j.raw || '' }; }catch(e){}
+/* đọc danh sách lỏng tay: "提高 | 水平 | 任务 | 观众", "提高,水平", "提高 水平", dán từ Excel (Tab) */
+function normLoose(text){
+  const out = [];
+  String(text).split(/\r?\n/).forEach(raw => {
+    let ln = raw.trim().replace(/^\d+\s*[.、)）]\s*/, '');
+    if (!ln || ln[0] === '#') return;
+    let p;
+    if (/[|｜\t]/.test(ln)) p = ln.split(/\s*[|｜\t]\s*/);
+    else if (/[,，;；]/.test(ln)) p = ln.split(/\s*[,，;；]\s*/);
+    else p = ln.split(/\s+/);
+    out.push(p.map(x => x.trim()).join(' | '));
+  });
+  return out.join('\n');
+}
+async function docxToText(buf){
+  const u = new Uint8Array(buf), dv = new DataView(buf); let e = u.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Không phải file Word (.docx). Hãy lưu lại dạng .docx rồi thử lại.');
+  const cnt = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const td = new TextDecoder(); let xml = null;
+  for (let i = 0; i < cnt; i++){
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true), name = td.decode(u.subarray(p + 46, p + 46 + nl));
+    if (name === 'word/document.xml'){
+      const ln = dv.getUint16(lho + 26, true), le = dv.getUint16(lho + 28, true), st = lho + 30 + ln + le, data = u.subarray(st, st + cs);
+      xml = td.decode(method === 0 ? data : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); break;
+    }
+    p += 46 + nl + el + cl;
+  }
+  if (!xml) throw new Error('Không đọc được nội dung file Word.');
+  const doc = new DOMParser().parseFromString(xml, 'application/xml'), W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const tx = n => Array.from(n.getElementsByTagNameNS(W, 't')).map(t => t.textContent).join('');
+  const lines = [];
+  Array.from(doc.getElementsByTagNameNS(W, 'body')[0].children).forEach(c => {
+    if (c.localName === 'p') lines.push(tx(c));
+    else if (c.localName === 'tbl') Array.from(c.getElementsByTagNameNS(W, 'tr')).forEach(tr => lines.push(Array.from(tr.getElementsByTagNameNS(W, 'tc')).map(tx).join('\t')));
+  });
+  return lines.join('\n');
+}
+async function fileToText(f){
+  if (/\.docx$/i.test(f.name)) return docxToText(await f.arrayBuffer());
+  if (/\.xlsx?$/i.test(f.name)) throw new Error('File Excel: hãy Lưu thành .csv, hoặc bôi các cột rồi copy/dán vào ô bên dưới.');
+  return f.text();
+}
+function mineSummary(t){ const r = parseBank(normLoose(t)); return r; }
+function mineOpen(){
+  modal('File 词语搭配 của bạn',
+    '<p class="sub">Mỗi dòng một cặp. Dạng đầy đủ: <b>từ | đáp án đúng | nhiễu 1 | nhiễu 2</b>. Dạng nhanh: chỉ <b>từ | đáp án</b> (vd 提高 | 水平), game tự lấy nhiễu từ các dòng khác.</p>'
+    + '<div class="row"><input type="file" id="mnF" accept=".txt,.csv,.tsv,.docx" hidden><button class="btn" id="mnPick">📂 Chọn file</button><button class="btn" id="mnTpl">⬇ File mẫu</button></div>'
+    + '<textarea class="inp" id="mnT" spellcheck="false" placeholder="提高 | 水平 | 任务 | 观众&#10;解决 | 问题 | 习惯 | 比赛">' + esc(MINE ? MINE.raw : '') + '</textarea>'
+    + '<div id="mnI" class="camline" style="margin:6px 0"></div>'
+    + '<div class="row"><button class="btn go" id="mnUse">✔ Dùng bộ này</button>' + (MINE ? '<button class="btn" id="mnDel">Xoá bộ của tôi</button>' : '') + '<button class="btn" id="mnX">Đóng</button></div>'
+    + '<div class="note">Dán từ Excel/Word cũng được. Ngăn cách bằng <b>|</b>, <b>Tab</b>, <b>dấu phẩy</b> hoặc <b>dấu cách</b>. Dòng bắt đầu bằng # là ghi chú. Bộ này lưu trên trình duyệt của bạn, không gửi đi đâu và không tính vào bảng xếp hạng.</div>');
+  const T = $('mnT'), I = $('mnI');
+  const upd = () => { const r = mineSummary(T.value); I.textContent = r.items.length ? ('Đọc được ' + r.items.length + ' câu' + (r.warn.length ? ' · ' + r.warn.length + ' cảnh báo (thiếu đáp án nhiễu hoặc dòng sai)' : '')) : (T.value.trim() ? 'Chưa đọc được dòng nào hợp lệ.' : ''); return r; };
+  T.addEventListener('input', upd); upd();
+  $('mnPick').onclick = () => $('mnF').click();
+  $('mnF').onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try{ T.value = await fileToText(f); upd(); I.textContent = f.name + ': ' + I.textContent; }catch(x){ I.textContent = x.message; } ev.target.value = ''; };
+  $('mnTpl').onclick = () => { const t = '# Mỗi dòng: từ | đáp án đúng | nhiễu 1 | nhiễu 2 (hai cột nhiễu không bắt buộc)\n提高 | 水平 | 任务 | 观众\n解决 | 问题 | 习惯 | 比赛\n积累 | 经验\n'; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + t], { type:'text/plain;charset=utf-8' })); a.download = 'cham-hoa-qua-mau.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); };
+  $('mnX').onclick = closeM;
+  $('mnUse').onclick = () => {
+    const r = upd(); if (!r.items.length){ alert('Chưa có dòng hợp lệ. Mỗi dòng cần ít nhất: từ | đáp án.'); return; }
+    if (r.items.length < 3){ alert('Cần ít nhất 3 dòng để game có đáp án nhiễu.'); return; }
+    MINE = { id:'mine', title:'⭐ Bộ của tôi', lv:'', published:true, items:r.items, raw:T.value };
+    lsSet('chemMine', JSON.stringify({ items:r.items, raw:T.value })); lsSet('gameSet', 'mine');
+    SETS = SETS.filter(x => x.id !== 'mine'); SETS.unshift(MINE); renderSetSel(); refreshMineLine(); closeM(); toast('Đã nạp ' + r.items.length + ' câu. Bấm Bắt đầu để chơi!', 2500);
+  };
+  const dl = $('mnDel'); if (dl) dl.onclick = () => { if (!confirm('Xoá bộ của bạn khỏi trình duyệt này?')) return; MINE = null; lsSet('chemMine', ''); SETS = SETS.filter(x => x.id !== 'mine'); renderSetSel(); refreshMineLine(); closeM(); };
+}
+$('bMine').onclick = mineOpen;
+function refreshMineLine(){ $('mineLine').textContent = MINE ? ('Đang có bộ của bạn: ' + MINE.items.length + ' câu') : 'Nạp file .txt / .csv / .docx hoặc dán từ Excel, không cần đăng nhập.'; }
+
 /* ---------- 16. KHỞI ĐỘNG ---------- */
+if (MINE) { SETS.unshift(MINE); renderSetSel(); }
+refreshMineLine();
 refreshBank();
 G.limit = GCFG.defaultTime; G.locked = true;
 resize(true); syncButtons(); updateHud(true); updateStatus();
