@@ -252,7 +252,7 @@ a.btn{text-decoration:none}
           <span class="camline" id="camLine">Camera đang tắt. Có thể chơi bằng chuột hoặc cảm ứng.</span>
         </div>
         <div class="row"><span class="lbl">Bộ từ:</span><select id="setSel" class="inp"></select><button class="btn" id="bEdit" hidden>✏️ Soạn bộ từ</button></div>
-        <div class="row"><button class="btn" id="bMine">📂 Dùng file 词语搭配 của tôi</button><span class="camline" id="mineLine">Nạp file .txt / .csv / .docx hoặc dán từ Excel, không cần đăng nhập.</span></div>
+        <div class="row"><button class="btn go" id="bMine">📂 Thêm file 词语搭配</button><input type="file" id="mineFile" accept=".txt,.csv,.tsv,.docx" hidden><button class="btn" id="bMineEdit">📋 Dán / sửa danh sách</button><span class="camline" id="mineLine"></span></div>
         <div class="row" style="margin-bottom:6px">
           <button class="btn go big" id="bStart">▶ Bắt đầu</button>
           <span class="camline" id="bankInfo"></span>
@@ -1277,6 +1277,15 @@ async function fileToText(f){
   return f.text();
 }
 function mineSummary(t){ const r = parseBank(normLoose(t)); return r; }
+function mineApply(r, raw, from){
+  if (!r.items.length){ toast('Chưa đọc được dòng nào. Mỗi dòng cần: từ | đáp án', 3200); return false; }
+  if (r.items.length < 3){ toast('Cần ít nhất 3 dòng để game có đáp án nhiễu.', 3200); return false; }
+  MINE = { id:'mine', title:'⭐ Bộ của tôi', lv:'', published:true, items:r.items, raw:raw };
+  lsSet('chemMine', JSON.stringify({ items:r.items, raw:raw })); lsSet('gameSet', 'mine');
+  SETS = SETS.filter(x => x.id !== 'mine'); SETS.unshift(MINE); renderSetSel(); refreshMineLine();
+  toast('Đã nạp ' + r.items.length + ' câu' + (from ? ' từ ' + from : '') + '. Bấm Bắt đầu để chơi!', 3000); return true;
+}
+async function mineFromFile(f){ try{ const t = await fileToText(f); mineApply(mineSummary(t), t, f.name); }catch(x){ toast(x.message, 4000); } }
 function mineOpen(){
   modal('File 词语搭配 của bạn',
     '<p class="sub">Mỗi dòng một cặp. Dạng đầy đủ: <b>từ | đáp án đúng | nhiễu 1 | nhiễu 2</b>. Dạng nhanh: chỉ <b>từ | đáp án</b> (vd 提高 | 水平), game tự lấy nhiễu từ các dòng khác.</p>'
@@ -1293,16 +1302,19 @@ function mineOpen(){
   $('mnTpl').onclick = () => { const t = '# Mỗi dòng: từ | đáp án đúng | nhiễu 1 | nhiễu 2 (hai cột nhiễu không bắt buộc)\n提高 | 水平 | 任务 | 观众\n解决 | 问题 | 习惯 | 比赛\n积累 | 经验\n'; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + t], { type:'text/plain;charset=utf-8' })); a.download = 'cham-hoa-qua-mau.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); };
   $('mnX').onclick = closeM;
   $('mnUse').onclick = () => {
-    const r = upd(); if (!r.items.length){ alert('Chưa có dòng hợp lệ. Mỗi dòng cần ít nhất: từ | đáp án.'); return; }
-    if (r.items.length < 3){ alert('Cần ít nhất 3 dòng để game có đáp án nhiễu.'); return; }
-    MINE = { id:'mine', title:'⭐ Bộ của tôi', lv:'', published:true, items:r.items, raw:T.value };
-    lsSet('chemMine', JSON.stringify({ items:r.items, raw:T.value })); lsSet('gameSet', 'mine');
-    SETS = SETS.filter(x => x.id !== 'mine'); SETS.unshift(MINE); renderSetSel(); refreshMineLine(); closeM(); toast('Đã nạp ' + r.items.length + ' câu. Bấm Bắt đầu để chơi!', 2500);
+    const r = upd(); if (mineApply(r, T.value)) closeM();
   };
   const dl = $('mnDel'); if (dl) dl.onclick = () => { if (!confirm('Xoá bộ của bạn khỏi trình duyệt này?')) return; MINE = null; lsSet('chemMine', ''); SETS = SETS.filter(x => x.id !== 'mine'); renderSetSel(); refreshMineLine(); closeM(); };
 }
-$('bMine').onclick = mineOpen;
-function refreshMineLine(){ $('mineLine').textContent = MINE ? ('Đang có bộ của bạn: ' + MINE.items.length + ' câu') : 'Nạp file .txt / .csv / .docx hoặc dán từ Excel, không cần đăng nhập.'; }
+$('bMine').onclick = () => $('mineFile').click();
+$('mineFile').onchange = ev => { const f = ev.target.files[0]; if (f) mineFromFile(f); ev.target.value = ''; };
+$('bMineEdit').onclick = mineOpen;
+const onStart = () => $('scStart').classList.contains('show') && !$('md').classList.contains('show');
+document.addEventListener('dragover', e => { if (onStart()) e.preventDefault(); });
+document.addEventListener('drop', e => { if (!onStart()) return; e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) mineFromFile(f); });
+document.addEventListener('paste', e => { if (!onStart()) return; const tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;
+  const t = (e.clipboardData && e.clipboardData.getData('text')) || ''; if (t.split(/\r?\n/).filter(x => x.trim()).length >= 3){ e.preventDefault(); mineApply(mineSummary(t), t, 'bộ nhớ tạm'); } });
+function refreshMineLine(){ $('mineLine').textContent = MINE ? ('Đang có bộ của bạn: ' + MINE.items.length + ' câu · bấm nút để thay bằng file khác') : 'Bấm nút để chọn file, hoặc kéo thả file vào trang, hoặc dán (Ctrl+V) danh sách từ Excel.'; }
 
 /* ---------- 16. KHỞI ĐỘNG ---------- */
 if (MINE) { SETS.unshift(MINE); renderSetSel(); }

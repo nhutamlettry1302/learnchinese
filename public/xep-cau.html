@@ -68,12 +68,14 @@ textarea{width:100%;min-height:170px;font-family:var(--f-z),var(--f-b)}
   <div class="row"><button class="go" id="bStart">▶ Bắt đầu</button><span class="lbl" id="info"></span></div>
  </div>
  <div class="panel">
-  <h2>📂 Dùng câu của riêng bạn</h2>
-  <p class="sub">Nạp file hoặc dán danh sách câu (từ bài đang học, từ đề, từ Excel/Word). Chạy ngay trên máy bạn, không gửi file đi đâu.</p>
-  <div class="row"><input type="file" id="file" accept=".txt,.csv,.tsv,.docx" hidden><button id="bFile">📂 Chọn file (.txt .csv .docx)</button><button id="bTpl">⬇ Tải file mẫu</button></div>
-  <textarea id="paste" spellcheck="false" placeholder="我 把 作业 做 完 了 | Tôi đã làm xong bài tập&#10;他 比 我 高 两 厘米 | Anh ấy cao hơn tôi 2 cm"></textarea>
-  <div class="row"><button class="go" id="bUse">✔ Dùng danh sách này</button><button id="bClear">Xoá bộ của tôi</button><span class="lbl" id="pinfo"></span></div>
-  <div class="note"><b>Cách viết:</b> mỗi dòng một câu, các từ cách nhau bằng <b>dấu cách</b> hoặc <b>dấu /</b>. Thêm nghĩa tiếng Việt sau dấu <b>|</b> (không bắt buộc). Ví dụ: <code>我 把 作业 做 完 了 | Tôi đã làm xong bài tập</code>.<br>Câu có nhiều cách xếp đúng: ghi mỗi cách một dòng với <b>cùng phần nghĩa</b>, game sẽ nhận cả hai.<br>Từ Excel: bôi cột câu (và cột nghĩa), copy rồi dán vào ô trên. Dòng bắt đầu bằng # là ghi chú.</div>
+  <h2>📂 Thêm câu của bạn</h2>
+  <p class="sub">Chọn file, kéo thả file vào trang, hoặc dán danh sách (Ctrl+V). Nạp xong là chơi được ngay.</p>
+  <div class="row"><input type="file" id="file" accept=".txt,.csv,.tsv,.docx" hidden><button class="go" id="bFile">📂 Thêm file câu</button><button id="bPasteBtn">📋 Dán / sửa danh sách</button><button id="bTpl">⬇ File mẫu</button><span class="lbl" id="pinfo"></span></div>
+  <div id="pasteBox" hidden>
+   <textarea id="paste" spellcheck="false" placeholder="我 把 作业 做 完 了 | Tôi đã làm xong bài tập&#10;他 比 我 高 两 厘米 | Anh ấy cao hơn tôi 2 cm"></textarea>
+   <div class="row"><button class="go" id="bUse">✔ Dùng danh sách này</button><button id="bClear">Xoá bộ của tôi</button></div>
+  </div>
+  <div class="note"><b>Cách viết:</b> mỗi dòng một câu, các từ cách nhau bằng <b>dấu cách</b> hoặc <b>dấu /</b>; nghĩa tiếng Việt sau dấu <b>|</b> (không bắt buộc). Ví dụ: <code>我 把 作业 做 完 了 | Tôi đã làm xong bài tập</code>. Câu có nhiều cách xếp đúng: ghi mỗi cách một dòng, cùng phần nghĩa. Từ Excel: bôi cột câu (và cột nghĩa), copy rồi dán.</div>
  </div>
 </section>
 
@@ -201,21 +203,25 @@ document.querySelectorAll('.chip-t').forEach(b=>b.onclick=()=>{
 function checkPaste(){const r=parseList($('paste').value);$('pinfo').textContent=r.items.length?('Đọc được '+r.items.length+' câu'+(r.warn.length?' · '+r.warn.length+' cảnh báo: '+r.warn[0]:'')):(r.warn[0]||'');return r}
 $('paste').addEventListener('input',checkPaste);
 $('bFile').onclick=()=>$('file').click();
-$('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  try{
-    let t;if(/\.docx$/i.test(f.name))t=await docxText(await f.arrayBuffer());
-    else if(/\.xlsx?$/i.test(f.name))throw new Error('File Excel: hãy chọn Lưu thành .csv, hoặc bôi cột câu rồi copy/dán vào ô bên dưới.');
+function applyText(t,from){
+  $('paste').value=t;const r=parseList(t);
+  if(!r.items.length){$('pinfo').textContent='Chưa đọc được dòng nào. Mỗi dòng cần ít nhất 2 từ cách nhau bằng dấu cách hoặc /.';$('pasteBox').hidden=false;return false}
+  mine={title:'Bộ của tôi',items:r.items,raw:t};lsSet('xcMine',JSON.stringify(mine));renderSets('mine');
+  $('pinfo').textContent='✔ Đã nạp '+r.items.length+' câu'+(from?' từ '+from:'')+(r.warn.length?' ('+r.warn.length+' dòng bị bỏ qua)':'')+'. Bấm ▶ Bắt đầu để chơi.';
+  return true}
+async function loadFile(f){
+  try{let t;if(/\.docx$/i.test(f.name))t=await docxText(await f.arrayBuffer());
+    else if(/\.xlsx?$/i.test(f.name))throw new Error('File Excel: hãy Lưu thành .csv, hoặc bôi cột câu rồi copy rồi dán (Ctrl+V) vào trang.');
     else t=await f.text();
-    $('paste').value=t;const r=checkPaste();$('pinfo').textContent=f.name+': '+$('pinfo').textContent;
-    if(r.items.length)$('bUse').focus()
-  }catch(x){$('pinfo').textContent=x.message}
-  e.target.value='';
-};
-$('bUse').onclick=()=>{
-  const r=checkPaste();if(!r.items.length){alert('Chưa có câu hợp lệ. Mỗi dòng cần ít nhất 2 từ cách nhau bằng dấu cách hoặc /.');return}
-  mine={title:'Bộ của tôi',items:r.items,raw:$('paste').value};lsSet('xcMine',JSON.stringify(mine));renderSets('mine');
-  $('pinfo').textContent='Đã lưu bộ của bạn ('+r.items.length+' câu) trên trình duyệt này. Bấm ▶ Bắt đầu để chơi.';window.scrollTo(0,0)};
+    applyText(t,f.name)}catch(x){$('pinfo').textContent=x.message}}
+$('file').onchange=e=>{const f=e.target.files[0];if(f)loadFile(f);e.target.value=''};
+$('bPasteBtn').onclick=()=>{$('pasteBox').hidden=!$('pasteBox').hidden};
+const onMenu=()=>!$('scMenu').hidden;
+document.addEventListener('dragover',e=>{if(onMenu())e.preventDefault()});
+document.addEventListener('drop',e=>{if(!onMenu())return;e.preventDefault();const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)loadFile(f)});
+document.addEventListener('paste',e=>{if(!onMenu())return;const tg=e.target&&e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT')return;
+  const t=(e.clipboardData&&e.clipboardData.getData('text'))||'';if(t.trim()){e.preventDefault();applyText(t,'bộ nhớ tạm')}});
+$('bUse').onclick=()=>{if(applyText($('paste').value))window.scrollTo(0,0)};
 $('bClear').onclick=()=>{if(!mine||confirm('Xoá bộ câu của bạn khỏi trình duyệt này?')){mine=null;lsDel('xcMine');$('paste').value='';renderSets('hsk3');$('pinfo').textContent=''}};
 $('bTpl').onclick=()=>{
   const t='# Mỗi dòng một câu. Các từ cách nhau bằng dấu cách (hoặc dấu /). Nghĩa tiếng Việt đặt sau dấu | (không bắt buộc).\n# Câu có nhiều cách xếp đúng: ghi mỗi cách một dòng, cùng phần nghĩa.\n我 把 作业 做 完 了 | Tôi đã làm xong bài tập\n他 比 我 高 两 厘米 | Anh ấy cao hơn tôi 2 cm\n我 昨天 在 超市 买 了 一 件 衣服 | Hôm qua tôi mua một cái áo ở siêu thị\n昨天 我 在 超市 买 了 一 件 衣服 | Hôm qua tôi mua một cái áo ở siêu thị\n';
@@ -299,7 +305,7 @@ $('bStart').onclick=()=>startRound(curItems());
 $('bAgain').onclick=()=>startRound(curItems());
 $('bRetry').onclick=()=>{const m=G.miss.slice(),keep=CFG.n;CFG.n=0;startRound(m);CFG.n=keep};
 $('bMenu').onclick=()=>{$('scEnd').hidden=true;$('scPlay').hidden=true;$('scMenu').hidden=false};
-if(mine)$('paste').value=mine.raw||'';
+if(mine){$('paste').value=mine.raw||'';$('pinfo').textContent='Đang có bộ của bạn: '+mine.items.length+' câu'}
 renderSets();
 window.__xc={G,parseList,startRound,reveal,check,curItems};
 </script>
